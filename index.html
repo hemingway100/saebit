@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>대시보드 · 새빛 요양보호사 교육원 ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+renderLayout({
+  title: "대시보드",
+  subtitle: "새빛 요양보호사 교육원 업무 흐름을 한눈에 살펴보세요"
+});
+
+const d = window.demoData;
+const activeCohorts = d.cohorts.filter(c => c.status !== '종료');
+const stats = [
+  { label: "전체 교육생 수",       value: d.students.length,           sub: "재학·상담·수료 누적",  color: "indigo" },
+  { label: "운영 중 주간반 기수",   value: activeCohorts.length,        sub: "진행·모집·예정 합계",  color: "blue" },
+  { label: "등록된 실습 일정",      value: d.practiceSchedules.length,  sub: "기수·교육생별",       color: "emerald" },
+  { label: "등록된 시험지",        value: d.exams.length,              sub: "과목별 평가",         color: "amber" },
+  { label: "등록된 문서 양식",      value: d.documentTemplates.length,  sub: "반복 문서 양식",      color: "violet" }
+];
+
+const colorMap = {
+  indigo:  "bg-indigo-50 text-indigo-600",
+  blue:    "bg-blue-50 text-blue-600",
+  emerald: "bg-emerald-50 text-emerald-600",
+  amber:   "bg-amber-50 text-amber-600",
+  violet:  "bg-violet-50 text-violet-600"
+};
+
+document.getElementById('page-content').innerHTML = `
+  <section class="mb-8">
+    <div class="card p-6 bg-gradient-to-br from-indigo-50 to-white">
+      <h2 class="text-lg font-bold text-slate-900 mb-2">새빛 요양보호사 교육원 ERP 데모</h2>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        교육생 등록부터 주간반 기수 관리, 실습 일정, 시험 평가, 반복 문서 자동화까지<br/>
+        교육원 행정 업무의 전체 흐름을 미리 확인할 수 있는 시연용 화면입니다.
+      </p>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-10">
+    ${stats.map(s => `
+      <div class="stat-card">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-medium text-slate-500">${s.label}</span>
+          <span class="w-8 h-8 rounded-lg ${colorMap[s.color]} flex items-center justify-center text-sm font-semibold">●</span>
+        </div>
+        <div class="text-3xl font-bold text-slate-900">${s.value}<span class="text-base font-medium text-slate-500 ml-1">건</span></div>
+        <div class="text-xs text-slate-500 mt-1">${s.sub}</div>
+      </div>
+    `).join('')}
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
+    <div class="card p-6">
+      <h3 class="text-base font-semibold text-slate-900 mb-3">반복 문서 작업, 한 번의 입력으로 끝내세요</h3>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        반복적으로 작성하는 교육생 서류, 실습 일정표, 평가 결과 문서를 자동화하여
+        행정 업무 시간을 줄일 수 있습니다.
+      </p>
+      <p class="text-sm text-slate-600 leading-relaxed mt-3">
+        교육생 정보, 기수 정보, 실습 일정, 시험 결과를 한 번만 입력하면
+        관련 문서에 자동으로 반영되는 구조를 목표로 합니다.
+      </p>
+    </div>
+    <div class="card p-6">
+      <h3 class="text-base font-semibold text-slate-900 mb-4">업무 흐름 한눈에 보기</h3>
+      <ol class="space-y-2.5 text-sm text-slate-700">
+        ${[
+          "교육생 등록 → 정보 한 번만 입력",
+          "기수 배정 → 주간반 1·2·3기 중 선택",
+          "실습 일정 관리 → 기수·교육생별 정리",
+          "시험지 등록 → 과목별 객관식 평가",
+          "모바일 링크 발송 → 교육생이 휴대폰으로 응시",
+          "결과 확인 → 시험 데이터 자동 누적",
+          "문서 자동 생성 → 변수 자리에 실제 데이터 자동 치환"
+        ].map((step, i) => `
+          <li class="flex gap-3 items-start">
+            <span class="shrink-0 w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center mt-0.5">${i+1}</span>
+            <span>${step}</span>
+          </li>
+        `).join('')}
+      </ol>
+    </div>
+  </section>
+
+  <section class="card p-6">
+    <h3 class="text-base font-semibold text-slate-900 mb-4">이 데모로 확인할 수 있는 것</h3>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-slate-700">
+      <div class="p-4 rounded-lg bg-slate-50 border border-slate-100">
+        <div class="font-semibold text-slate-900 mb-1">화면 흐름</div>
+        교육원 행정 담당자가 사용하는 메뉴 구성, 등록·수정 UI, 목록·상세 화면을 그대로 살펴봅니다.
+      </div>
+      <div class="p-4 rounded-lg bg-slate-50 border border-slate-100">
+        <div class="font-semibold text-slate-900 mb-1">모바일 시험</div>
+        교육생이 휴대폰으로 받는 시험 응시 화면을 실제 폰 화면처럼 미리 체험할 수 있습니다.
+      </div>
+      <div class="p-4 rounded-lg bg-slate-50 border border-slate-100">
+        <div class="font-semibold text-slate-900 mb-1">문서 자동화</div>
+        문서 양식의 변수 자리에 교육생·기수·시험 데이터가 자동으로 채워지는 동작을 직접 시연합니다.
+      </div>
+    </div>
+  </section>
+`;
+</script>
+</body>
+</html>

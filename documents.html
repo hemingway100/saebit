@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>문서 양식 관리 · 새빛 요양보호사 교육원 ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+renderLayout({
+  title: "문서 양식 관리",
+  subtitle: "반복적으로 사용하는 문서 양식을 등록하고 변수를 삽입하세요",
+  actions: `<button class="btn btn-primary" onclick="openTemplateEditor()">${icon('plus','w-4 h-4')} 문서 양식 등록</button>`
+});
+
+const d = window.demoData;
+let templates = [...d.documentTemplates];
+
+function highlightVars(content) {
+  return content.replace(/\{\{([^}]+)\}\}/g, '<span class="var-highlight">{{$1}}</span>');
+}
+
+function render() {
+  document.getElementById('tmpl-list').innerHTML = templates.map(t => `
+    <tr>
+      <td>
+        <button class="text-left font-medium text-slate-900 hover:text-indigo-600 transition" onclick="openA4View('${t.id}')">${t.title}</button>
+      </td>
+      <td class="text-slate-600">${(t.content.match(/\{\{([^}]+)\}\}/g) || []).length}개 변수 사용</td>
+      <td>
+        <div class="flex items-center gap-1">
+          <button class="btn btn-ghost" onclick="previewTemplate('${t.id}')">${icon('eye','w-4 h-4')} 미리보기</button>
+          <button class="btn btn-ghost" onclick="openA4View('${t.id}')">${icon('file-text','w-4 h-4')} 문서 보기</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('page-content').innerHTML = `
+  <section class="card overflow-hidden mb-6">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>문서 양식명</th><th>사용 변수</th><th>관리</th>
+        </tr>
+      </thead>
+      <tbody id="tmpl-list"></tbody>
+    </table>
+  </section>
+
+  <section class="card p-5 bg-slate-50/50">
+    <h3 class="text-sm font-semibold text-slate-900 mb-2">안내</h3>
+    <p class="text-sm text-slate-600 leading-relaxed">
+      반복적으로 작성하는 교육생 등록 확인서, 실습 일정표, 평가 결과 확인서 등의 양식을 등록해두면,
+      문서 자동화 데모에서 변수 자리에 실제 교육생·기수·실습·시험 데이터가 자동으로 입력됩니다.
+    </p>
+  </section>
+`;
+render();
+
+function openTemplateEditor(id) {
+  const editing = id ? templates.find(t => t.id === id) : null;
+  openModal({
+    title: editing ? "문서 양식 수정" : "문서 양식 등록",
+    body: `
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-5">
+        <div>
+          <label class="label">문서 제목</label>
+          <input id="t-title" class="input mb-4" placeholder="예: 교육생 등록 확인서" value="${editing?.title || ''}" />
+          <label class="label">본문 내용 (HTML 사용 가능, 변수는 {{ }} 형태로 삽입)</label>
+          <textarea id="t-content" class="textarea font-mono text-xs" rows="14" placeholder="<h2>제목</h2>\n<p>성명: {{student.name}}</p>">${editing?.content || ''}</textarea>
+          <div class="mt-3 text-xs text-slate-500">우측 변수 목록을 클릭하면 커서 위치에 자동으로 삽입됩니다.</div>
+        </div>
+        <div>
+          <div class="label">사용 가능한 변수</div>
+          <div class="border border-slate-200 rounded-lg p-3 space-y-1.5 max-h-96 overflow-y-auto scrollbar-thin bg-slate-50">
+            ${d.variables.map(v => `
+              <div class="var-chip w-full" onclick="insertVar('${v.key}')">
+                <span>{{${v.key}}}</span>
+                <span class="var-desc">${v.desc}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `,
+    footer: `
+      <button class="btn btn-secondary" onclick="closeModal()">취소</button>
+      <button class="btn btn-secondary" onclick="previewFromEditor()">${icon('eye','w-4 h-4')} 미리보기</button>
+      <button class="btn btn-primary" onclick="submitTemplate('${editing?.id || ''}')">${icon('check','w-4 h-4')} 저장</button>
+    `
+  });
+}
+
+function insertVar(key) {
+  const ta = document.getElementById('t-content');
+  if (!ta) return;
+  const tag = `{{${key}}}`;
+  const start = ta.selectionStart ?? ta.value.length;
+  const end = ta.selectionEnd ?? ta.value.length;
+  ta.value = ta.value.substring(0, start) + tag + ta.value.substring(end);
+  const pos = start + tag.length;
+  ta.focus(); ta.setSelectionRange(pos, pos);
+}
+
+function previewFromEditor() {
+  const title = document.getElementById('t-title').value.trim() || '미리보기';
+  const content = document.getElementById('t-content').value;
+  openModal({
+    title: `미리보기 · ${title}`,
+    body: `<div class="preview-doc">${highlightVars(content)}</div>
+      <div class="mt-3 text-xs text-slate-500">노란색은 변수 위치이며, 문서 자동화 단계에서 실제 데이터로 치환됩니다.</div>`,
+    footer: `<button class="btn btn-secondary" onclick="closeModal()">닫기</button>`
+  });
+}
+
+function previewTemplate(id) {
+  const t = templates.find(x => x.id === id);
+  openModal({
+    title: `미리보기 · ${t.title}`,
+    body: `<div class="preview-doc">${highlightVars(t.content)}</div>
+      <div class="mt-3 text-xs text-slate-500">노란색은 변수 위치이며, 문서 자동화 단계에서 실제 데이터로 치환됩니다.</div>`,
+    footer: `<button class="btn btn-secondary" onclick="closeModal()">닫기</button>`
+  });
+}
+
+function submitTemplate(id) {
+  const title = document.getElementById('t-title').value.trim();
+  const content = document.getElementById('t-content').value;
+  if (!title) { showToast('문서 제목을 입력해주세요.'); return; }
+  if (id) {
+    templates = templates.map(t => t.id === id ? { ...t, title, content } : t);
+  } else {
+    templates.unshift({ id: 'd' + Date.now(), title, content });
+  }
+  closeModal();
+  render();
+  showToast('문서 양식이 데모 화면에 등록되었습니다.');
+}
+
+function openA4View(templateId) {
+  const tmpl = templates.find(t => t.id === templateId);
+  if (!tmpl) return;
+
+  const student = d.students.find(s => s.id === 's1');
+  const cohort = d.cohorts.find(c => c.name === student.cohortName);
+  const practice = d.practiceSchedules.find(p => p.studentName === student.name && p.cohortName === student.cohortName);
+  const exam = d.exams.find(e => e.cohortName === student.cohortName) || d.exams[0];
+  const ctx = { student, cohort, practice, exam };
+
+  const filled = tmpl.content.replace(/\{\{([^}]+)\}\}/g, (_, key) => {
+    const parts = key.trim().split('.');
+    let val = ctx[parts[0]];
+    for (let i = 1; i < parts.length; i++) val = val?.[parts[i]];
+    return val != null ? String(val) : '-';
+  });
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(filled, 'text/html');
+  const h2 = doc.body.querySelector('h2');
+  const title = h2 ? h2.textContent.trim() : tmpl.title;
+
+  const fields = [];
+  doc.body.querySelectorAll('p').forEach(p => {
+    const text = p.textContent.trim();
+    const idx = text.indexOf(':');
+    if (idx > 0) {
+      fields.push({
+        label: text.substring(0, idx).trim(),
+        value: text.substring(idx + 1).trim()
+      });
+    }
+  });
+
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}년 ${String(now.getMonth()+1).padStart(2,'0')}월 ${String(now.getDate()).padStart(2,'0')}일`;
+  const docNo = `새빛-${now.getFullYear()}-${String(Math.floor(1000 + Math.random()*9000))}`;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'a4-overlay';
+  overlay.innerHTML = `
+    <div class="a4-toolbar">
+      <div>A4 문서 보기 · ${title}</div>
+      <div style="display:flex;gap:0.5rem;">
+        <button class="btn" onclick="window.print()">${icon('printer','w-4 h-4')} 인쇄</button>
+        <button class="btn" onclick="closeA4View()">${icon('x','w-4 h-4')} 닫기</button>
+      </div>
+    </div>
+    <div class="a4-viewport">
+      <div class="a4-page">
+        <div class="a4-meta">
+          <span>새빛 요양보호사 교육원</span>
+          <span>문서번호 ${docNo}</span>
+        </div>
+        <h1 class="a4-doc-title">${title}</h1>
+        <table class="a4-fields">
+          ${fields.map(f => `
+            <tr><td class="a4-label">${f.label}</td><td class="a4-value">${f.value}</td></tr>
+          `).join('')}
+        </table>
+        <p class="a4-statement">위 사실을 본 교육원이 확인합니다.</p>
+        <div class="a4-issue-date">${dateStr}</div>
+        <div class="a4-issuer-wrap">
+          <span class="a4-issuer">새빛 요양보호사 교육원장</span>
+          <span class="a4-seal">직인</span>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  requestAnimationFrame(() => overlay.classList.add('show'));
+  window._a4Overlay = overlay;
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeA4View();
+  });
+}
+
+function closeA4View() {
+  const o = window._a4Overlay;
+  if (o) {
+    o.classList.remove('show');
+    setTimeout(() => o.remove(), 200);
+    window._a4Overlay = null;
+  }
+}
+
+window.openTemplateEditor = openTemplateEditor;
+window.insertVar = insertVar;
+window.previewFromEditor = previewFromEditor;
+window.previewTemplate = previewTemplate;
+window.submitTemplate = submitTemplate;
+window.openA4View = openA4View;
+window.closeA4View = closeA4View;
+</script>
+</body>
+</html>

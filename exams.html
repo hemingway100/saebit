@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>시험지 관리 · 새빛 요양보호사 교육원 ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+renderLayout({
+  title: "시험지 관리",
+  subtitle: "과목별 객관식 시험지를 설문 형태로 등록하세요",
+  actions: `<button class="btn btn-primary" onclick="openExamBuilder()">${icon('plus','w-4 h-4')} 시험지 등록</button>`
+});
+
+const d = window.demoData;
+let exams = [...d.exams];
+
+function render() {
+  document.getElementById('exam-list').innerHTML = exams.map(e => `
+    <tr>
+      <td><div class="font-medium text-slate-900">${e.title}</div></td>
+      <td class="text-slate-600">${e.subject}</td>
+      <td class="text-slate-600">${e.cohortName}</td>
+      <td class="text-slate-700 font-medium">${e.questionCount}문항</td>
+      <td>${statusBadge(e.status)}</td>
+      <td>
+        <button class="btn btn-ghost" onclick="previewExam('${e.id}')">${icon('eye','w-4 h-4')} 미리보기</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('page-content').innerHTML = `
+  <section class="card overflow-hidden mb-6">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>시험지명</th><th>과목명</th><th>연결 기수</th>
+          <th>문항 수</th><th>상태</th><th>관리</th>
+        </tr>
+      </thead>
+      <tbody id="exam-list"></tbody>
+    </table>
+  </section>
+
+  <section class="card p-5 bg-slate-50/50">
+    <h3 class="text-sm font-semibold text-slate-900 mb-2">안내</h3>
+    <p class="text-sm text-slate-600 leading-relaxed">
+      관리자는 과목별로 객관식 시험지를 만들고 문항과 보기를 등록할 수 있습니다.
+      등록한 시험지는 이후 모바일 시험 링크로 교육생에게 전달되며, 평가 결과는 평가 결과 확인서에 자동으로 반영됩니다.
+    </p>
+  </section>
+`;
+render();
+
+window.builderQuestions = [];
+
+function openExamBuilder() {
+  window.builderQuestions = [{ q:'', opts:['','','','',''], answer:1 }];
+  openModal({
+    title: "시험지 등록",
+    body: `
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2"><label class="label">시험 제목</label>
+            <input id="ex-title" class="input" placeholder="예: 요양보호개론 1단원 평가" />
+          </div>
+          <div><label class="label">과목</label>
+            <select id="ex-subject" class="select">
+              ${d.subjects.map(s => `<option>${s.name}</option>`).join('')}
+            </select>
+          </div>
+          <div><label class="label">연결 기수</label>
+            <select id="ex-cohort" class="select">
+              ${d.cohorts.map(c => `<option>${c.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="col-span-2"><label class="label">시험 설명</label>
+            <textarea id="ex-desc" class="textarea" rows="2" placeholder="시험 진행 안내, 유의사항 등"></textarea>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-semibold text-slate-900">문항 등록</span>
+            <button class="btn btn-secondary" onclick="addQuestion()">${icon('plus','w-4 h-4')} 문항 추가</button>
+          </div>
+          <div id="q-list" class="space-y-3"></div>
+        </div>
+      </div>
+    `,
+    footer: `
+      <button class="btn btn-secondary" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary" onclick="submitExam()">${icon('check','w-4 h-4')} 저장</button>
+    `
+  });
+  renderQuestions();
+}
+
+function renderQuestions() {
+  const list = document.getElementById('q-list');
+  if (!list) return;
+  const bq = window.builderQuestions;
+  list.innerHTML = bq.map((q, i) => `
+    <div class="question-card">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-sm font-semibold text-slate-900">문항 ${i+1}</span>
+        ${bq.length > 1 ? `<button class="btn btn-ghost text-red-600" onclick="removeQuestion(${i})">${icon('x','w-4 h-4')} 삭제</button>` : ''}
+      </div>
+      <textarea class="textarea mb-3" rows="2" placeholder="문제 내용 입력" oninput="window.builderQuestions[${i}].q = this.value">${q.q}</textarea>
+      <div class="space-y-2">
+        ${[1,2,3,4,5].map(n => `
+          <label class="flex items-center gap-2">
+            <input type="radio" name="ans-${i}" value="${n}" ${q.answer === n ? 'checked' : ''} onchange="window.builderQuestions[${i}].answer = ${n}" />
+            <span class="text-xs w-6 text-slate-500">${n}번</span>
+            <input class="input flex-1" placeholder="보기 ${n}" value="${q.opts[n-1] || ''}" oninput="window.builderQuestions[${i}].opts[${n-1}] = this.value" />
+          </label>
+        `).join('')}
+      </div>
+      <div class="text-xs text-slate-500 mt-2">정답으로 선택된 보기 번호: <span class="font-semibold text-indigo-600">${q.answer}번</span></div>
+    </div>
+  `).join('');
+}
+function addQuestion() { window.builderQuestions.push({ q:'', opts:['','','','',''], answer:1 }); renderQuestions(); }
+function removeQuestion(i) { window.builderQuestions.splice(i,1); renderQuestions(); }
+
+function submitExam() {
+  const title = document.getElementById('ex-title').value.trim();
+  if (!title) { showToast('시험 제목을 입력해주세요.'); return; }
+  exams.unshift({
+    id: 'e' + Date.now(),
+    title,
+    subject: document.getElementById('ex-subject').value,
+    cohortName: document.getElementById('ex-cohort').value,
+    questionCount: window.builderQuestions.length,
+    status: '활성화',
+    score: null
+  });
+  closeModal();
+  render();
+  showToast('시험지가 데모 화면에 등록되었습니다.');
+}
+
+function previewExam(id) {
+  const e = exams.find(x => x.id === id) || d.exams.find(x => x.id === id);
+  const questions = d.sampleQuestions;
+  openModal({
+    title: `시험지 미리보기 · ${e.title}`,
+    body: `
+      <div class="space-y-3">
+        <div class="text-sm text-slate-500">${e.subject} · ${e.cohortName}</div>
+        ${questions.slice(0, Math.min(e.questionCount, questions.length)).map((q, i) => `
+          <div class="question-card">
+            <div class="text-sm font-semibold text-slate-900 mb-2">${i+1}. ${q.question}</div>
+            <div class="space-y-1.5">
+              ${q.options.map((opt, j) => `
+                <div class="flex items-center gap-2 text-sm ${j === q.answer-1 ? 'text-green-700 font-medium' : 'text-slate-700'}">
+                  <span class="w-5 h-5 rounded-full border ${j === q.answer-1 ? 'bg-green-500 border-green-500 text-white' : 'border-slate-300'} text-xs flex items-center justify-center">${j+1}</span>
+                  <span>${opt}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `,
+    footer: `<button class="btn btn-secondary" onclick="closeModal()">닫기</button>`
+  });
+}
+
+window.openExamBuilder = openExamBuilder;
+window.addQuestion = addQuestion;
+window.removeQuestion = removeQuestion;
+window.submitExam = submitExam;
+window.previewExam = previewExam;
+</script>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>기수 관리 · 새빛 요양보호사 교육원 ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+renderLayout({
+  title: "기수 관리",
+  subtitle: "연도별로 운영한 주간반 기수와 소속 교육생 현황을 관리하세요"
+});
+
+const d = window.demoData;
+
+const years = [...new Set(d.cohorts.map(c => cohortYear(c)))].sort((a, b) => b - a);
+
+const state = {
+  year: years[0],
+  cohortId: null
+};
+
+function cohortsOfYear(y) {
+  return d.cohorts
+    .filter(c => cohortYear(c) === y)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+function studentsOf(cohortName) {
+  return d.students.filter(s => s.cohortName === cohortName);
+}
+function practiceOf(studentName, cohortName) {
+  return d.practiceSchedules.find(p => p.studentName === studentName && p.cohortName === cohortName);
+}
+function practicesOf(cohortName) {
+  return d.practiceSchedules.filter(p => p.cohortName === cohortName);
+}
+function examsOf(cohortName) {
+  return d.exams.filter(e => e.cohortName === cohortName);
+}
+
+function init() {
+  const cs = cohortsOfYear(state.year);
+  state.cohortId = cs[0]?.id || null;
+  render();
+}
+
+function setYear(y) {
+  state.year = y;
+  const cs = cohortsOfYear(y);
+  state.cohortId = cs[0]?.id || null;
+  render();
+}
+function setCohort(id) {
+  state.cohortId = id;
+  render();
+}
+
+function render() {
+  const yearCohorts = cohortsOfYear(state.year);
+  const cohort = yearCohorts.find(c => c.id === state.cohortId) || yearCohorts[0];
+
+  document.getElementById('page-content').innerHTML = `
+    <div class="card inline-flex p-1 mb-5 bg-slate-100">
+      ${years.map(y => `
+        <button class="year-tab ${y === state.year ? 'active' : ''}" onclick="setYear(${y})">${y}년</button>
+      `).join('')}
+    </div>
+
+    ${yearCohorts.length === 0 ? `
+      <section class="card p-10 text-center text-slate-400 text-sm">
+        ${state.year}년에 등록된 기수가 없습니다.
+      </section>
+    ` : `
+      <section class="card mb-6 overflow-hidden">
+        <div class="px-6 pt-4 border-b border-slate-200">
+          <div class="flex gap-1">
+            ${yearCohorts.map(c => `
+              <button class="cohort-tab ${c.id === cohort.id ? 'active' : ''}" onclick="setCohort('${c.id}')">
+                ${cohortLabel(c)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="px-6 py-5">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <div class="text-xs text-slate-500 mb-1">${cohort.courseName}</div>
+              <h2 class="text-lg font-bold text-slate-900">${cohort.name}</h2>
+            </div>
+            ${statusBadge(cohort.status)}
+          </div>
+          <dl class="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+            <div><dt class="text-slate-500 text-xs">교육 시작일</dt><dd class="font-medium text-slate-900 mt-0.5">${cohort.startDate}</dd></div>
+            <div><dt class="text-slate-500 text-xs">교육 종료일</dt><dd class="font-medium text-slate-900 mt-0.5">${cohort.endDate}</dd></div>
+            <div><dt class="text-slate-500 text-xs">담당 강사</dt><dd class="font-medium text-slate-900 mt-0.5">${cohort.instructorName}</dd></div>
+            <div><dt class="text-slate-500 text-xs">소속 교육생</dt><dd class="font-medium text-slate-900 mt-0.5">${studentsOf(cohort.name).length}명</dd></div>
+            <div><dt class="text-slate-500 text-xs">연결 시험지</dt><dd class="font-medium text-slate-900 mt-0.5">${examsOf(cohort.name).length}건</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      ${renderParticipants(cohort)}
+    `}
+  `;
+}
+
+function renderParticipants(cohort) {
+  const students = studentsOf(cohort.name);
+  const completed = students.filter(s => s.examScore != null).length;
+  const avg = completed > 0
+    ? Math.round(students.filter(s => s.examScore != null).reduce((a, s) => a + s.examScore, 0) / completed)
+    : null;
+
+  return `
+    <section class="card overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">참가자 현황</h3>
+          <p class="text-xs text-slate-500 mt-0.5">${cohort.name} 소속 교육생의 등록·실습·평가 현황을 한눈에 확인하세요.</p>
+        </div>
+        <div class="flex items-center gap-4 text-xs text-slate-600">
+          <span><span class="text-slate-500">총 인원</span> <span class="font-semibold text-slate-900 ml-1">${students.length}명</span></span>
+          <span class="w-px h-4 bg-slate-200"></span>
+          <span><span class="text-slate-500">평가 완료</span> <span class="font-semibold text-slate-900 ml-1">${completed}명</span></span>
+          <span class="w-px h-4 bg-slate-200"></span>
+          <span><span class="text-slate-500">평균 점수</span> <span class="font-semibold text-slate-900 ml-1">${avg != null ? avg + '점' : '-'}</span></span>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="table min-w-[1080px]">
+          <thead>
+            <tr>
+              <th>이름</th>
+              <th>생년월일</th>
+              <th>휴대폰</th>
+              <th>주소</th>
+              <th>상태</th>
+              <th>실습처</th>
+              <th>실습 기간</th>
+              <th>평가 점수</th>
+              <th>메모</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${students.length === 0
+              ? `<tr><td colspan="9" class="text-center py-12 text-slate-400 text-sm">소속 교육생이 없습니다.</td></tr>`
+              : students.map(s => {
+                const p = practiceOf(s.name, cohort.name);
+                return `
+                  <tr>
+                    <td><div class="font-medium text-slate-900">${s.name}</div></td>
+                    <td class="text-slate-600">${s.birthDate}</td>
+                    <td class="text-slate-600">${s.phone}</td>
+                    <td class="text-slate-600">${s.address}</td>
+                    <td>${statusBadge(s.status)}</td>
+                    <td class="text-slate-700">${p ? `<div class="font-medium">${p.placeName}</div><div class="text-xs text-slate-500">${p.placeAddress}</div>` : '<span class="text-slate-400">미배정</span>'}</td>
+                    <td class="text-slate-600 whitespace-nowrap text-xs">${p ? `${p.startDate} ~<br/>${p.endDate}` : '-'}</td>
+                    <td class="${s.examScore != null ? 'text-slate-900 font-semibold' : 'text-slate-400'}">${s.examScore != null ? s.examScore + '점' : '미응시'}</td>
+                    <td class="text-slate-500 text-xs">${s.memo || '-'}</td>
+                  </tr>
+                `;
+              }).join('')
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `;
+}
+
+window.state = state;
+window.setYear = setYear;
+window.setCohort = setCohort;
+window.render = render;
+
+init();
+</script>
+</body>
+</html>

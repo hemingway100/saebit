@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>신규 교육생 관리 · 새빛 요양보호사 교육원 ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+renderLayout({
+  title: "신규 교육생 관리",
+  subtitle: "교육생을 등록하고 주간반 기수에 배정하세요",
+  actions: `<button class="btn btn-primary" onclick="openRegisterModal()">${icon('plus','w-4 h-4')} 신규 교육생 등록</button>`
+});
+
+let students = [...window.demoData.students];
+const cohortOptions = window.demoData.cohorts.map(c => c.name);
+const statusOptions = ["전체","상담중","등록완료","교육중","수료","보류"];
+
+function render() {
+  const q = document.getElementById('search')?.value?.toLowerCase() || '';
+  const stat = document.getElementById('filter-status')?.value || '전체';
+  const coh = document.getElementById('filter-cohort')?.value || '전체';
+
+  const list = students.filter(s =>
+    (q === '' || s.name.toLowerCase().includes(q) || s.phone.includes(q)) &&
+    (stat === '전체' || s.status === stat) &&
+    (coh === '전체' || s.cohortName === coh)
+  );
+
+  document.getElementById('table-body').innerHTML = list.length === 0
+    ? `<tr><td colspan="7" class="text-center py-12 text-slate-400 text-sm">조건에 맞는 교육생이 없습니다.</td></tr>`
+    : list.map(s => `
+      <tr>
+        <td><div class="font-medium text-slate-900">${s.name}</div></td>
+        <td class="text-slate-600">${s.birthDate}</td>
+        <td class="text-slate-600">${s.phone}</td>
+        <td class="text-slate-600">${s.address}</td>
+        <td class="text-slate-600">${s.cohortName}</td>
+        <td>${statusBadge(s.status)}</td>
+        <td class="text-slate-500">${s.memo || '-'}</td>
+      </tr>
+    `).join('');
+}
+
+document.getElementById('page-content').innerHTML = `
+  <section class="card mb-6 p-4">
+    <div class="flex flex-wrap gap-3 items-end">
+      <div class="flex-1 min-w-[220px]">
+        <label class="label">검색</label>
+        <div class="relative">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">${icon('search','w-4 h-4')}</span>
+          <input id="search" class="input pl-9" placeholder="이름 또는 휴대폰 번호" oninput="render()" />
+        </div>
+      </div>
+      <div class="w-44">
+        <label class="label">상태</label>
+        <select id="filter-status" class="select" onchange="render()">
+          ${statusOptions.map(o => `<option>${o}</option>`).join('')}
+        </select>
+      </div>
+      <div class="w-72">
+        <label class="label">배정 기수</label>
+        <select id="filter-cohort" class="select" onchange="render()">
+          <option>전체</option>
+          ${cohortOptions.map(o => `<option>${o}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card overflow-hidden">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>이름</th><th>생년월일</th><th>휴대폰 번호</th><th>주소</th>
+          <th>배정 기수</th><th>상태</th><th>메모</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </section>
+`;
+render();
+
+function openRegisterModal() {
+  openModal({
+    title: "신규 교육생 등록",
+    body: `
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="label">이름</label><input id="f-name" class="input" placeholder="예: 김요양" /></div>
+        <div><label class="label">생년월일</label><input id="f-birth" class="input" type="date" /></div>
+        <div><label class="label">휴대폰 번호</label><input id="f-phone" class="input" placeholder="010-0000-0000" /></div>
+        <div><label class="label">주소</label><input id="f-address" class="input" placeholder="예: 경기도 용인시" /></div>
+        <div class="col-span-2"><label class="label">희망 과정</label>
+          <input id="f-course" class="input" value="요양보호사 자격 취득 과정" />
+        </div>
+        <div class="col-span-2"><label class="label">배정 기수</label>
+          <select id="f-cohort" class="select">
+            ${cohortOptions.map(o => `<option>${o}</option>`).join('')}
+          </select>
+        </div>
+        <div><label class="label">상태</label>
+          <select id="f-status" class="select">
+            ${["상담중","등록완료","교육중","수료","보류"].map(o => `<option>${o}</option>`).join('')}
+          </select>
+        </div>
+        <div class="col-span-2"><label class="label">메모</label>
+          <textarea id="f-memo" class="textarea" rows="2" placeholder="상담 내용, 특이사항 등"></textarea>
+        </div>
+      </div>
+    `,
+    footer: `
+      <button class="btn btn-secondary" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary" onclick="submitStudent()">${icon('check','w-4 h-4')} 저장</button>
+    `
+  });
+}
+
+function submitStudent() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { showToast('이름을 입력해주세요.'); return; }
+  students.unshift({
+    id: 's' + Date.now(),
+    name,
+    birthDate: document.getElementById('f-birth').value || '-',
+    phone: document.getElementById('f-phone').value || '-',
+    address: document.getElementById('f-address').value || '-',
+    desiredCourse: document.getElementById('f-course').value,
+    cohortName: document.getElementById('f-cohort').value,
+    status: document.getElementById('f-status').value,
+    memo: document.getElementById('f-memo').value
+  });
+  closeModal();
+  render();
+  showToast('교육생 정보가 데모 화면에 추가되었습니다.');
+}
+window.openRegisterModal = openRegisterModal;
+window.submitStudent = submitStudent;
+window.render = render;
+</script>
+</body>
+</html>

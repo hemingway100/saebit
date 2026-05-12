@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>모바일 시험 참여 데모 · 새빛 요양보호사 교육원 ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+renderLayout({
+  title: "모바일 시험 참여 데모",
+  subtitle: "교육생이 휴대폰으로 받는 응시 화면을 미리 체험하세요"
+});
+
+const d = window.demoData;
+
+document.getElementById('page-content').innerHTML = `
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card p-6">
+      <h3 class="text-base font-semibold text-slate-900 mb-1">응시 링크 생성</h3>
+      <p class="text-sm text-slate-500 mb-5">시험지·기수·교육생을 선택하면 모바일 응시 링크가 생성됩니다.</p>
+
+      <div class="space-y-4">
+        <div>
+          <label class="label">시험지 선택</label>
+          <select id="sel-exam" class="select">
+            ${d.exams.map(e => `<option value="${e.id}">${e.title}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="label">기수 선택</label>
+          <select id="sel-cohort" class="select">
+            ${d.cohorts.map(c => `<option>${c.name}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="label">교육생 선택</label>
+          <select id="sel-student" class="select">
+            ${d.students.map(s => `<option>${s.name}</option>`).join('')}
+          </select>
+        </div>
+
+        <button class="btn btn-primary w-full justify-center" onclick="generateLink()">
+          ${icon('link','w-4 h-4')} 모바일 응시 링크 생성
+        </button>
+
+        <div id="link-box" class="hidden">
+          <div class="label">생성된 링크</div>
+          <div class="flex gap-2">
+            <input id="generated-link" class="input font-mono text-xs" readonly />
+            <button class="btn btn-secondary" onclick="copyLink()">${icon('copy','w-4 h-4')} 복사</button>
+          </div>
+          <div class="mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+            생성된 링크는 문자, 카카오톡, 단체 채팅방 등으로 전달할 수 있습니다.
+            <br/>이번 데모에서는 실제 문자 발송 없이 링크 생성과 복사 기능만 보여드립니다.
+          </div>
+          <button class="btn btn-secondary w-full justify-center mt-3" onclick="openMobilePreview()">
+            ${icon('eye','w-4 h-4')} 응시 화면 미리보기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-6">
+      <h3 class="text-base font-semibold text-slate-900 mb-1">기능 안내</h3>
+      <p class="text-sm text-slate-500 mb-5">실제 적용 시 다음과 같이 동작합니다.</p>
+      <ul class="space-y-3 text-sm text-slate-700">
+        ${[
+          ["링크 생성", "관리자가 시험지·기수·교육생을 선택하면 응시 토큰이 포함된 모바일 링크가 자동 생성됩니다."],
+          ["응시 안내 발송", "생성된 링크는 카카오 알림톡 또는 SMS로 교육생에게 발송할 수 있도록 설계됩니다."],
+          ["모바일 응시", "교육생은 PC 설치 없이 휴대폰에서 객관식 문항에 응시하고 바로 제출할 수 있습니다."],
+          ["결과 누적", "응시 결과는 자동으로 시험 결과 데이터에 누적되어 평가 결과 확인서 등 문서에 반영됩니다."]
+        ].map(([t,desc]) => `
+          <li class="flex gap-3">
+            <span class="shrink-0 w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center mt-0.5">●</span>
+            <div><div class="font-semibold text-slate-900">${t}</div><div class="text-slate-600 mt-0.5 leading-relaxed">${desc}</div></div>
+          </li>
+        `).join('')}
+      </ul>
+    </div>
+  </section>
+`;
+
+function generateLink() {
+  const examId = document.getElementById('sel-exam').value;
+  const token = `${examId}-${Math.random().toString(36).slice(2, 10)}`;
+  const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}take-exam.html?token=${token}`;
+  document.getElementById('generated-link').value = url;
+  document.getElementById('link-box').classList.remove('hidden');
+  showToast('모바일 응시 링크가 생성되었습니다.');
+}
+function copyLink() {
+  const v = document.getElementById('generated-link').value;
+  copyToClipboard(v, '모바일 시험 링크가 복사되었습니다.');
+}
+function openMobilePreview() {
+  window.open(document.getElementById('generated-link').value, '_blank', 'width=420,height=820');
+}
+window.generateLink = generateLink;
+window.copyLink = copyLink;
+window.openMobilePreview = openMobilePreview;
+</script>
+</body>
+</html>

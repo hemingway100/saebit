@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>문서 자동화 데모 · 새빛 요양보호사 교육원 ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+renderLayout({
+  title: "문서 자동화 데모",
+  subtitle: "문서 양식의 변수 자리에 교육생·기수·실습·시험 데이터가 자동으로 입력되는 과정을 확인하세요"
+});
+
+const d = window.demoData;
+let state = {
+  templateId: d.documentTemplates[0].id,
+  studentId: d.students[0].id,
+  cohortName: d.cohorts[0].name,
+  practiceId: d.practiceSchedules[0].id,
+  examId: d.exams[0].id,
+  generated: false
+};
+
+function getContext() {
+  const student = d.students.find(s => s.id === state.studentId);
+  const cohort = d.cohorts.find(c => c.name === state.cohortName);
+  const practice = d.practiceSchedules.find(p => p.id === state.practiceId);
+  const exam = d.exams.find(e => e.id === state.examId);
+  return { student, cohort, practice, exam };
+}
+
+function highlightVars(content) {
+  return content.replace(/\{\{([^}]+)\}\}/g, '<span class="var-highlight">{{$1}}</span>');
+}
+
+function replaceVars(content, ctx) {
+  return content.replace(/\{\{([^}]+)\}\}/g, (_, key) => {
+    const parts = key.trim().split('.');
+    let val = ctx[parts[0]];
+    for (let i = 1; i < parts.length; i++) val = val?.[parts[i]];
+    return val !== undefined && val !== null
+      ? `<span class="replaced-highlight">${val}</span>`
+      : `<span class="text-slate-400">(데이터 없음)</span>`;
+  });
+}
+
+function render() {
+  const tmpl = d.documentTemplates.find(t => t.id === state.templateId);
+  const ctx = getContext();
+
+  document.getElementById('page-content').innerHTML = `
+    <section class="card p-5 mb-6 bg-gradient-to-br from-indigo-50 to-white">
+      <p class="text-sm text-slate-700 leading-relaxed">
+        반복적으로 작성하는 교육생 서류는 한 번만 양식으로 등록해두면, 교육생 정보와 기수 정보, 실습 일정,
+        시험 결과가 자동으로 입력됩니다. 이를 통해 매 기수마다 반복되는 서류 작성 시간을 줄일 수 있습니다.
+      </p>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-6">
+      <div class="space-y-4">
+        <div class="card p-5">
+          <h3 class="text-sm font-semibold text-slate-900 mb-4">자동화에 사용할 데이터 선택</h3>
+          <div class="space-y-3">
+            <div>
+              <label class="label">문서 양식</label>
+              <select class="select" onchange="state.templateId=this.value; state.generated=false; render()">
+                ${d.documentTemplates.map(t => `<option value="${t.id}" ${t.id===state.templateId?'selected':''}>${t.title}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="label">교육생</label>
+              <select class="select" onchange="state.studentId=this.value; state.generated=false; render()">
+                ${d.students.map(s => `<option value="${s.id}" ${s.id===state.studentId?'selected':''}>${s.name} · ${s.phone}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="label">기수</label>
+              <select class="select" onchange="state.cohortName=this.value; state.generated=false; render()">
+                ${d.cohorts.map(c => `<option ${c.name===state.cohortName?'selected':''}>${c.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="label">실습 일정</label>
+              <select class="select" onchange="state.practiceId=this.value; state.generated=false; render()">
+                ${d.practiceSchedules.map(p => `<option value="${p.id}" ${p.id===state.practiceId?'selected':''}>${p.studentName} · ${p.placeName}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="label">시험 결과</label>
+              <select class="select" onchange="state.examId=this.value; state.generated=false; render()">
+                ${d.exams.map(e => `<option value="${e.id}" ${e.id===state.examId?'selected':''}>${e.title} (${e.score ?? '-'}점)</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <button class="btn btn-primary w-full justify-center mt-5 py-2.5" onclick="generate()">
+            ${icon('zap','w-4 h-4')} 문서 생성
+          </button>
+        </div>
+
+        <div class="card p-5 bg-slate-50/60">
+          <h4 class="text-sm font-semibold text-slate-900 mb-2">선택된 데이터 요약</h4>
+          <dl class="text-xs space-y-1.5">
+            <div class="flex justify-between"><dt class="text-slate-500">교육생</dt><dd class="text-slate-800 font-medium">${ctx.student?.name || '-'}</dd></div>
+            <div class="flex justify-between"><dt class="text-slate-500">생년월일</dt><dd class="text-slate-800">${ctx.student?.birthDate || '-'}</dd></div>
+            <div class="flex justify-between"><dt class="text-slate-500">기수</dt><dd class="text-slate-800">${ctx.cohort?.name || '-'}</dd></div>
+            <div class="flex justify-between"><dt class="text-slate-500">실습처</dt><dd class="text-slate-800">${ctx.practice?.placeName || '-'}</dd></div>
+            <div class="flex justify-between"><dt class="text-slate-500">시험명</dt><dd class="text-slate-800">${ctx.exam?.title || '-'}</dd></div>
+            <div class="flex justify-between"><dt class="text-slate-500">평가점수</dt><dd class="text-slate-800 font-semibold">${ctx.exam?.score ?? '-'}점</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+          <div>
+            <div class="text-sm font-semibold text-slate-900">${state.generated ? '자동 완성된 문서' : '문서 미리보기 (변수 표시)'}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${state.generated ? '파란색 부분이 실제 데이터로 치환된 위치입니다.' : '노란색 부분이 변수 위치입니다. 문서 생성 버튼을 누르면 치환됩니다.'}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="btn btn-secondary" onclick="window.print()">${icon('printer','w-4 h-4')} 인쇄하기</button>
+            <button class="btn btn-secondary" onclick="showToast('PDF 다운로드 기능은 실제 개발 단계에서 제공됩니다.')">${icon('download','w-4 h-4')} PDF 다운로드 준비중</button>
+          </div>
+        </div>
+        <div class="p-6">
+          <div class="preview-doc">
+            ${state.generated ? replaceVars(tmpl.content, ctx) : highlightVars(tmpl.content)}
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function generate() {
+  state.generated = true;
+  render();
+  showToast('문서가 데모 화면에서 자동 생성되었습니다.');
+}
+
+window.state = state;
+window.render = render;
+window.generate = generate;
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>실습 일정 관리 · 새빛 요양보호사 교육원 ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+renderLayout({
+  title: "실습 일정 관리",
+  subtitle: "기수별 교육생의 실습처와 실습 기간을 관리하세요",
+  actions: `<button class="btn btn-primary" onclick="openAddModal()">${icon('plus','w-4 h-4')} 실습 일정 추가</button>`
+});
+
+const d = window.demoData;
+let practices = [...d.practiceSchedules];
+
+function render() {
+  const cohort = document.getElementById('filter-cohort')?.value || '전체';
+  const list = practices.filter(p => cohort === '전체' || p.cohortName === cohort);
+
+  document.getElementById('table-body').innerHTML = list.length === 0
+    ? `<tr><td colspan="7" class="text-center py-12 text-slate-400 text-sm">선택한 기수에 등록된 실습 일정이 없습니다.</td></tr>`
+    : list.map(p => `
+      <tr>
+        <td><div class="font-medium text-slate-900">${p.studentName}</div></td>
+        <td class="text-slate-600">${p.cohortName}</td>
+        <td>
+          <div class="font-medium text-slate-800">${p.placeName}</div>
+          <div class="text-xs text-slate-500">${p.placeAddress}</div>
+        </td>
+        <td class="text-slate-600 whitespace-nowrap">${p.startDate} ~<br/>${p.endDate}</td>
+        <td class="text-slate-600">${p.time}</td>
+        <td>
+          <div class="text-slate-800">${p.managerName}</div>
+          <div class="text-xs text-slate-500">${p.managerPhone}</div>
+        </td>
+        <td class="text-slate-500">${p.memo || '-'}</td>
+      </tr>
+    `).join('');
+}
+
+document.getElementById('page-content').innerHTML = `
+  <section class="card mb-6 p-4">
+    <div class="flex flex-wrap gap-3 items-end">
+      <div class="w-80">
+        <label class="label">기수 선택</label>
+        <select id="filter-cohort" class="select" onchange="render()">
+          <option>전체</option>
+          ${d.cohorts.map(c => `<option>${c.name}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card overflow-hidden mb-6">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>교육생명</th><th>기수명</th><th>실습처</th>
+          <th>실습 기간</th><th>실습 시간</th><th>담당자</th><th>메모</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </section>
+
+  <section class="card p-5 bg-slate-50/50">
+    <h3 class="text-sm font-semibold text-slate-900 mb-2">안내</h3>
+    <p class="text-sm text-slate-600 leading-relaxed">
+      기수별로 교육생의 실습처와 실습 기간을 관리할 수 있습니다.
+      실습 일정 데이터는 이후 실습 일정표, 실습 확인서 등 반복 문서 생성 시 자동으로 입력될 수 있습니다.
+    </p>
+  </section>
+`;
+render();
+
+function openAddModal() {
+  openModal({
+    title: "실습 일정 추가",
+    body: `
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="label">기수</label>
+          <select id="f-cohort" class="select">
+            ${d.cohorts.map(c => `<option>${c.name}</option>`).join('')}
+          </select>
+        </div>
+        <div><label class="label">교육생</label>
+          <select id="f-student" class="select">
+            ${d.students.map(s => `<option>${s.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="col-span-2"><label class="label">실습처명</label>
+          <input id="f-place" class="input" placeholder="예: 새빛요양원" />
+        </div>
+        <div class="col-span-2"><label class="label">실습처 주소</label>
+          <input id="f-address" class="input" placeholder="예: 경기도 용인시 처인구" />
+        </div>
+        <div><label class="label">실습 시작일</label><input id="f-start" type="date" class="input" /></div>
+        <div><label class="label">실습 종료일</label><input id="f-end" type="date" class="input" /></div>
+        <div><label class="label">실습 시간</label><input id="f-time" class="input" placeholder="예: 09:00~18:00" /></div>
+        <div><label class="label">담당자명</label><input id="f-mname" class="input" placeholder="예: 이담당" /></div>
+        <div class="col-span-2"><label class="label">담당자 연락처</label>
+          <input id="f-mphone" class="input" placeholder="010-0000-0000" />
+        </div>
+        <div class="col-span-2"><label class="label">메모</label>
+          <textarea id="f-memo" class="textarea" rows="2"></textarea>
+        </div>
+      </div>
+    `,
+    footer: `
+      <button class="btn btn-secondary" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary" onclick="submitPractice()">${icon('check','w-4 h-4')} 저장</button>
+    `
+  });
+}
+
+function submitPractice() {
+  const place = document.getElementById('f-place').value.trim();
+  if (!place) { showToast('실습처명을 입력해주세요.'); return; }
+  practices.unshift({
+    id: 'p' + Date.now(),
+    studentName: document.getElementById('f-student').value,
+    cohortName: document.getElementById('f-cohort').value,
+    placeName: place,
+    placeAddress: document.getElementById('f-address').value,
+    startDate: document.getElementById('f-start').value || '-',
+    endDate: document.getElementById('f-end').value || '-',
+    time: document.getElementById('f-time').value || '09:00~18:00',
+    managerName: document.getElementById('f-mname').value,
+    managerPhone: document.getElementById('f-mphone').value,
+    memo: document.getElementById('f-memo').value
+  });
+  closeModal();
+  render();
+  showToast('실습 일정이 데모 화면에 추가되었습니다.');
+}
+window.openAddModal = openAddModal;
+window.submitPractice = submitPractice;
+window.render = render;
+</script>
+</body>
+</html>
